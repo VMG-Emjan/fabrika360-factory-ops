@@ -1,0 +1,372 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Material {
+  id             String          @id @default(cuid())
+  name           String          @unique
+  unit           String
+  unitCost       Float
+  inventories    Inventory[]
+  stockMovements StockMovement[]
+  receipts       GoodsReceipt[]
+  recipes        Recipe[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+}
+
+model Warehouse {
+  id             String          @id @default(cuid())
+  name           String          @unique
+  location       String
+  capacityKg     Float
+  inventories    Inventory[]
+  stockMovements StockMovement[]
+  receipts       GoodsReceipt[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+}
+
+model Inventory {
+  id          String    @id @default(cuid())
+  materialId  String
+  warehouseId String
+  quantity    Float
+  material    Material  @relation(fields: [materialId], references: [id])
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([materialId, warehouseId])
+}
+
+model StockMovement {
+  id             String        @id @default(cuid())
+  idempotencyKey String        @unique
+  materialId     String
+  warehouseId    String
+  goodsReceiptId String?
+  type           String
+  quantity       Float
+  reference      String
+  material       Material      @relation(fields: [materialId], references: [id])
+  warehouse      Warehouse     @relation(fields: [warehouseId], references: [id])
+  receipt        GoodsReceipt? @relation(fields: [goodsReceiptId], references: [id])
+  createdAt      DateTime      @default(now())
+}
+
+model GoodsReceipt {
+  id                 String                   @id @default(cuid())
+  code               String                   @unique
+  status             String                   @default("DRAFT")
+  version            Int                      @default(1)
+  supplierName       String?
+  documentNumber     String?
+  documentDate       DateTime?
+  materialId         String?
+  warehouseId        String?
+  quantity           Float?
+  unit               String?
+  unitCost           Float?
+  totalCost          Float?
+  currency           String                   @default("TRY")
+  documentPath       String?
+  visionWarningsJson String                   @default("[]")
+  needsHumanReview   Boolean                  @default(true)
+  material           Material?                @relation(fields: [materialId], references: [id])
+  warehouse          Warehouse?               @relation(fields: [warehouseId], references: [id])
+  revisions          GoodsReceiptRevision[]
+  visionRuns         VisionRun[]
+  approvalRequests   ApprovalRequest[]
+  correctionEvents   CorrectionEvent[]
+  stockMovements     StockMovement[]
+  adjustments        StockAdjustmentRequest[]
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+}
+
+model GoodsReceiptRevision {
+  id             String       @id @default(cuid())
+  goodsReceiptId String
+  version        Int
+  snapshotJson   String
+  source         String
+  createdAt      DateTime     @default(now())
+  receipt        GoodsReceipt @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+
+  @@unique([goodsReceiptId, version])
+}
+
+model VisionRun {
+  id              String       @id @default(cuid())
+  goodsReceiptId  String
+  correlationId   String       @unique
+  model           String
+  status          String
+  durationMs      Int
+  extractionJson  String
+  rawResponseHash String?
+  n8nExecutionId  String?
+  errorMessage    String?
+  receipt         GoodsReceipt @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  createdAt       DateTime     @default(now())
+}
+
+model ApprovalRequest {
+  id              String               @id @default(cuid())
+  goodsReceiptId  String
+  code            String               @unique
+  expectedVersion Int
+  status          String               @default("PENDING")
+  phoneHash       String?
+  provider        String               @default("META_CLOUD")
+  expiresAt       DateTime
+  receipt         GoodsReceipt         @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  events          ApprovalEvent[]
+  proposals       CorrectionProposal[]
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+}
+
+model ApprovalEvent {
+  id                String          @id @default(cuid())
+  approvalRequestId String
+  providerMessageId String          @unique
+  maskedPhone       String
+  rawText           String
+  normalizedAction  String
+  receivedAt        DateTime        @default(now())
+  request           ApprovalRequest @relation(fields: [approvalRequestId], references: [id], onDelete: Cascade)
+}
+
+model CorrectionProposal {
+  id                String          @id @default(cuid())
+  approvalRequestId String
+  expectedVersion   Int
+  changesJson       String
+  ambiguous         Boolean         @default(false)
+  clarification     String?
+  status            String          @default("PROPOSED")
+  source            String
+  model             String?
+  request           ApprovalRequest @relation(fields: [approvalRequestId], references: [id], onDelete: Cascade)
+  createdAt         DateTime        @default(now())
+  appliedAt         DateTime?
+}
+
+model CorrectionEvent {
+  id                String       @id @default(cuid())
+  goodsReceiptId    String
+  oldVersion        Int
+  newVersion        Int
+  field             String
+  oldValue          String?
+  newValue          String?
+  source            String
+  providerMessageId String?
+  maskedPhone       String?
+  model             String?
+  approvedAt        DateTime?
+  appliedAt         DateTime     @default(now())
+  receipt           GoodsReceipt @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+}
+
+model StockAdjustmentRequest {
+  id             String       @id @default(cuid())
+  goodsReceiptId String
+  status         String       @default("PENDING")
+  reason         String
+  changesJson    String
+  receipt        GoodsReceipt @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+  resolvedAt     DateTime?
+}
+
+model Machine {
+  id               String            @id @default(cuid())
+  name             String            @unique
+  capacityPerShift Int
+  status           String
+  productionOrders ProductionOrder[]
+  packagingRuns    PackagingRun[]
+  createdAt        DateTime          @default(now())
+}
+
+model Recipe {
+  id              String   @id @default(cuid())
+  productName     String
+  materialId      String
+  quantityPerUnit Float
+  material        Material @relation(fields: [materialId], references: [id])
+  createdAt       DateTime @default(now())
+}
+
+model ProductionOrder {
+  id                String         @id @default(cuid())
+  code              String         @unique
+  productName       String
+  targetQuantity    Int
+  completedQuantity Int            @default(0)
+  status            String
+  machineId         String
+  employeeName      String
+  startedAt         DateTime?
+  completedAt       DateTime?
+  machine           Machine        @relation(fields: [machineId], references: [id])
+  packagingRuns     PackagingRun[]
+  createdAt         DateTime       @default(now())
+}
+
+model PackagingRun {
+  id                String          @id @default(cuid())
+  code              String          @unique
+  productionOrderId String
+  machineId         String
+  totalOutput       Int
+  goodOutput        Int
+  wasteOutput       Int
+  status            String
+  order             ProductionOrder @relation(fields: [productionOrderId], references: [id])
+  machine           Machine         @relation(fields: [machineId], references: [id])
+  wasteRecords      WasteRecord[]
+  createdAt         DateTime        @default(now())
+}
+
+model WasteRecord {
+  id             String       @id @default(cuid())
+  packagingRunId String
+  reason         String
+  quantity       Int
+  estimatedLoss  Float
+  run            PackagingRun @relation(fields: [packagingRunId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+}
+
+model Customer {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  email     String
+  shipments Shipment[]
+  invoices  Invoice[]
+  createdAt DateTime   @default(now())
+}
+
+model Shipment {
+  id           String    @id @default(cuid())
+  code         String    @unique
+  customerId   String
+  productName  String
+  quantity     Int
+  unitPrice    Float
+  status       String
+  scheduledAt  DateTime
+  dispatchedAt DateTime?
+  customer     Customer  @relation(fields: [customerId], references: [id])
+  invoice      Invoice?
+  createdAt    DateTime  @default(now())
+}
+
+model Invoice {
+  id            String            @id @default(cuid())
+  invoiceNumber String            @unique
+  shipmentId    String            @unique
+  customerId    String
+  status        String            @default("DRAFT")
+  subtotal      Float
+  taxRate       Float             @default(0)
+  taxAmount     Float             @default(0)
+  total         Float
+  pdfPath       String?
+  shipment      Shipment          @relation(fields: [shipmentId], references: [id])
+  customer      Customer          @relation(fields: [customerId], references: [id])
+  deliveries    InvoiceDelivery[]
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+}
+
+model InvoiceDelivery {
+  id              String    @id @default(cuid())
+  invoiceId       String
+  recipientMasked String
+  status          String
+  messageId       String?   @unique
+  n8nExecutionId  String?
+  errorCode       String?
+  errorMessage    String?
+  sentAt          DateTime?
+  invoice         Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  createdAt       DateTime  @default(now())
+}
+
+model Employee {
+  id                   String             @id @default(cuid())
+  firstName            String
+  lastName             String
+  role                 String
+  department           String
+  initials             String
+  startDate            DateTime
+  annualLeaveAllowance Int
+  annualLeaveUsed      Int
+  status               String
+  attendanceRecords    AttendanceRecord[]
+  leaveRecords         LeaveRecord[]
+  createdAt            DateTime           @default(now())
+}
+
+model AttendanceRecord {
+  id                String   @id @default(cuid())
+  employeeId        String
+  workDate          DateTime
+  scheduledMinutes  Int
+  productiveMinutes Int
+  breakMinutes      Int
+  inactiveMinutes   Int
+  overtimeMinutes   Int
+  employee          Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+}
+
+model LeaveRecord {
+  id         String   @id @default(cuid())
+  employeeId String
+  startDate  DateTime
+  endDate    DateTime
+  type       String
+  status     String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  category    String
+  description String
+  amount      Float
+  expenseDate DateTime
+  createdAt   DateTime @default(now())
+}
+
+model IntegrationExecution {
+  id             String    @id @default(cuid())
+  correlationId  String    @unique
+  workflowName   String
+  n8nExecutionId String?
+  provider       String
+  outcome        String
+  detailJson     String    @default("{}")
+  startedAt      DateTime  @default(now())
+  finishedAt     DateTime?
+}
+
+model AuditEvent {
+  id         String   @id @default(cuid())
+  entity     String
+  entityId   String
+  action     String
+  source     String
+  detailJson String   @default("{}")
+  createdAt  DateTime @default(now())
+}
