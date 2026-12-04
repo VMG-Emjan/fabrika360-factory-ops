@@ -1,21 +1,21 @@
-# Fabrika360 Entegrasyonlu Demo
+# Fabrika360 Integrated Demo
 
-Fabrika360; mal kabul, üretim, paketleme, sevkiyat, demo faturalandırma, mali görünüm, personel ve verimlilik ekranlarını tek Next.js uygulamasında birleştiren Türkçe bir prototiptir.
+Fabrika360 is a Turkish-language prototype that combines goods receipt (mal kabul), production, packaging, shipment, demo invoicing, financial overview, personnel and productivity screens in a single Next.js application.
 
-## Mevcut durum
+## Current status
 
-- Sekiz ekran ve tıklanabilir demo akışları hazırdır.
-- Prisma + SQLite ile kalıcı demo verisi kullanılır.
-- Belge fotoğrafı gerçek n8n workflow'u üzerinden Gemini Vision'a gönderilir.
-- Kesin ve doğal Türkçe düzeltme, sürüm kontrolü, replay koruması ve idempotent stok hareketi uygulanmıştır.
-- Onay sonrası düzeltmede orijinal hareket korunur; ters hareket ve doğru hareket ayrı kaydedilir.
-- Sevkiyattan PDFKit ile Türkçe, filigranlı demo PDF üretilir.
-- n8n Gmail workflow'u hazırdır; gerçek gönderim güvenlik nedeniyle varsayılan olarak kapalıdır.
-- Meta WhatsApp credential'ları olmadığı için WhatsApp workflow'u şablon olarak kurulmuş fakat pasiftir.
+- Eight screens and clickable demo flows are ready.
+- Persistent demo data is stored with Prisma + SQLite.
+- Document photos are sent to Gemini Vision through a real n8n workflow.
+- Exact and natural-language Turkish corrections, version checking, replay protection and idempotent stock movements are implemented.
+- In post-approval corrections the original movement is preserved; the reversing movement and the corrected movement are recorded separately.
+- A Turkish, watermarked demo PDF is generated from a shipment with PDFKit.
+- The n8n Gmail workflow is ready; real sending is disabled by default for safety reasons.
+- Because there are no Meta WhatsApp credentials, the WhatsApp workflow is set up as a template but is inactive.
 
-Gerçek dış entegrasyon sonucu iddia edilmez. Güncel kanıt matrisi için [docs/INTEGRATION_EVIDENCE.md](docs/INTEGRATION_EVIDENCE.md) dosyasına bakın.
+No real external integration results are claimed. For the current evidence matrix, see [docs/INTEGRATION_EVIDENCE.md](docs/INTEGRATION_EVIDENCE.md).
 
-## Hızlı başlangıç
+## Quick start
 
 ```powershell
 npm install
@@ -25,11 +25,11 @@ npm run db:seed
 npm run dev
 ```
 
-Uygulama: `http://127.0.0.1:3000/mal-kabul`
+Application: `http://127.0.0.1:3000/mal-kabul`
 
-`.env.example` dosyasını `.env` olarak kopyalayın. Gerçek secret'ları repoya yazmayın. `LIVE_EMAIL_ENABLED=false` ve `ALLOW_LOCAL_TEST_CALLBACKS=false` güvenli varsayılanlardır.
+Copy `.env.example` to `.env`. Do not commit real secrets to the repo. `LIVE_EMAIL_ENABLED=false` and `ALLOW_LOCAL_TEST_CALLBACKS=false` are the safe defaults.
 
-## Testler
+## Tests
 
 ```powershell
 npm run lint
@@ -39,7 +39,7 @@ npm run test:e2e
 npm run build
 ```
 
-## Entegrasyon dosyaları
+## Integration files
 
 - `n8n/workflows/01-mal-kabul-vision.json`
 - `n8n/workflows/02-whatsapp-onay-duzeltme.json`
@@ -47,4 +47,4 @@ npm run build
 - `docs/INTEGRATION_SETUP.md`
 - `docs/INTEGRATION_EVIDENCE.md`
 
-Tüm PDF'lerde **DEMO FATURA — MALİ BELGE DEĞİLDİR** filigranı bulunur. Bu uygulama hukuken geçerli e-Fatura/e-Arşiv üretmez.
+Every PDF carries the **DEMO FATURA — MALİ BELGE DEĞİLDİR** (DEMO INVOICE — NOT A FISCAL DOCUMENT) watermark. This application does not produce legally valid e-Fatura/e-Arşiv (Turkish e-invoice/e-archive) documents.

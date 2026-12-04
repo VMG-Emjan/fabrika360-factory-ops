@@ -1,15 +1,15 @@
-# Fabrika360 Entegrasyon Kurulumu
+# Fabrika360 Integration Setup
 
-## 1. Yerel uygulama
+## 1. Local application
 
-Gereksinimler:
+Requirements:
 
-- Node.js 20.9 veya üstü
-- Çalışan n8n 2.x
-- Prisma için yerel SQLite erişimi
-- Gemini API anahtarını içeren, repo dışındaki UTF-8 metin dosyası
+- Node.js 20.9 or later
+- A running n8n 2.x
+- Local SQLite access for Prisma
+- A UTF-8 text file outside the repo containing the Gemini API key
 
-Kurulum:
+Setup:
 
 ```powershell
 Copy-Item -LiteralPath .env.example -Destination .env
@@ -20,7 +20,7 @@ npm run db:seed
 npm run dev
 ```
 
-Önemli değişkenler:
+Important variables:
 
 ```dotenv
 N8N_SERVICE_SECRET="uzun-rastgele-deger"
@@ -34,84 +34,84 @@ LIVE_EMAIL_ENABLED="false"
 ALLOW_LOCAL_TEST_CALLBACKS="false"
 ```
 
-`ALLOW_LOCAL_TEST_CALLBACKS=true` yalnız yerel demo testinde kullanılmalıdır. İnternete açık ortamda `false` olmalıdır.
+`ALLOW_LOCAL_TEST_CALLBACKS=true` must only be used for local demo testing. In an internet-facing environment it must be `false`.
 
-## 2. n8n workflow importu
+## 2. Importing the n8n workflows
 
-Mevcut n8n verilerini değiştirmeden önce `/home/node/.n8n`, `database.sqlite` ve workflow export'larını yedekleyin. Ardından üç JSON dosyasını n8n'e import edin.
+Before changing existing n8n data, back up `/home/node/.n8n`, `database.sqlite` and the workflow exports. Then import the three JSON files into n8n.
 
-Workflow'lar:
+Workflows:
 
 1. `Fabrika360 — 01 Mal Kabul Vision`
 2. `Fabrika360 — 02 WhatsApp Onay ve Düzeltme`
 3. `Fabrika360 — 03 Demo Fatura E-posta`
 
-n8n credential kasasında oluşturulması gerekenler:
+Credentials to create in the n8n credential store:
 
-- `Fabrika360 Internal API`: Header Auth; header adı `x-fabrika360-service-secret`, değer `N8N_SERVICE_SECRET` ile aynı.
-- `Fabrika360 Callback HMAC`: Crypto credential; HMAC secret değeri `CALLBACK_HMAC_SECRET` ile aynı.
-- `Fabrika360 Meta WhatsApp`: WhatsApp Business Cloud gönderim credential'ı.
-- `Fabrika360 Meta WhatsApp Trigger`: Meta app ID/secret içeren trigger credential'ı.
-- Gmail OAuth veya SMTP credential'ı. Demo kurulumu mevcut Gmail OAuth credential'ını kullanır.
+- `Fabrika360 Internal API`: Header Auth; header name `x-fabrika360-service-secret`, value identical to `N8N_SERVICE_SECRET`.
+- `Fabrika360 Callback HMAC`: Crypto credential; HMAC secret value identical to `CALLBACK_HMAC_SECRET`.
+- `Fabrika360 Meta WhatsApp`: WhatsApp Business Cloud sending credential.
+- `Fabrika360 Meta WhatsApp Trigger`: trigger credential containing the Meta app ID/secret.
+- A Gmail OAuth or SMTP credential. The demo setup uses the existing Gmail OAuth credential.
 
-Secret değerleri workflow JSON'una yazılmaz. Next.js internal adresleri n8n container içinden yalnız `http://host.docker.internal:3000` ile çağrılır.
+Secret values are not written into the workflow JSON. Next.js internal addresses are called from inside the n8n container only via `http://host.docker.internal:3000`.
 
 ## 3. Vision
 
-`01-mal-kabul-vision.json` workflow'unu publish edin. Webhook Header Auth kullanır. Uygulama görseli base64 olarak n8n'e, n8n de credential korumalı internal endpoint'e gönderir. Gemini anahtarı yalnız Next.js sunucusunda repo dışındaki dosyadan okunur.
+Publish the `01-mal-kabul-vision.json` workflow. The webhook uses Header Auth. The application sends the image as base64 to n8n, and n8n sends it to the credential-protected internal endpoint. The Gemini key is read only on the Next.js server, from a file outside the repo.
 
-Kabul edilen dosyalar:
+Accepted files:
 
 - JPEG, PNG, WEBP
-- En fazla 8 MB
-- MIME ile dosya magic-byte imzası eşleşmeli
+- At most 8 MB
+- The MIME type must match the file's magic-byte signature
 
-Vision sonucu Zod ile doğrulanır ve doğrudan stok oluşturmaz.
+The Vision result is validated with Zod and does not create stock directly.
 
 ## 4. Meta WhatsApp Cloud
 
-`02-whatsapp-onay-duzeltme.json` içindeki iki placeholder credential ID'sini n8n arayüzünde gerçek Meta credential'larıyla değiştirin ve `META_PHONE_NUMBER_ID` alanını test numarasının ID'siyle güncelleyin.
+In the n8n UI, replace the two placeholder credential IDs in `02-whatsapp-onay-duzeltme.json` with real Meta credentials, and update the `META_PHONE_NUMBER_ID` field with the ID of the test number.
 
-Sonra:
+Then:
 
-1. `WHATSAPP_ALLOWED_PHONE` değerine yalnız onaylayıcı numarayı ülke koduyla yazın.
-2. Meta credential, gönderici Phone Number ID ve webhook doğrulaması tamamlanmadan `WHATSAPP_LIVE_ENABLED` değerini `true` yapmayın.
-3. Public HTTPS webhook hazırlayın.
-4. Meta app webhook doğrulamasını tamamlayın.
-5. Workflow'u publish edin.
-6. İlk mesajı yalnız test numarasına gönderin.
+1. Set `WHATSAPP_ALLOWED_PHONE` to the approver's number only, including the country code.
+2. Do not set `WHATSAPP_LIVE_ENABLED` to `true` until the Meta credential, the sender Phone Number ID and webhook verification are complete.
+3. Prepare a public HTTPS webhook.
+4. Complete the Meta app webhook verification.
+5. Publish the workflow.
+6. Send the first message to the test number only.
 
-Cloudflare Quick Tunnel yalnız demo içindir. Reverse proxy sadece gerekli webhook yollarını açmalıdır; `/rest`, `/signin`, `/home` ve n8n editörü internete açılmamalıdır.
+Cloudflare Quick Tunnel is for demos only. The reverse proxy must expose only the required webhook paths; `/rest`, `/signin`, `/home` and the n8n editor must not be exposed to the internet.
 
-WhatsApp Web fallback kullanılacaksa ayrı test hesabı ve repo dışı session klasörü zorunludur. Bu teslimde fallback kurulmamıştır.
+If the WhatsApp Web fallback is used, a separate test account and a session folder outside the repo are mandatory. The fallback is not set up in this delivery.
 
-## 5. Demo fatura e-postası
+## 5. Demo invoice e-mail
 
-Güvenli sıra:
+Safe order:
 
-1. `DEMO_RECIPIENT_EMAIL` boş ve `LIVE_EMAIL_ENABLED=false` iken dry-run çalıştırın.
-2. Üretilen PDF'yi açıp filigranı ve Türkçe karakterleri kontrol edin.
-3. `DEMO_RECIPIENT_EMAIL` değerine yalnız kullanıcının doğruladığı kendi adresini yazın.
-4. `LIVE_EMAIL_ENABLED=true` yapın.
-5. Tek fatura gönderin.
-6. n8n execution ID ve Gmail message ID'yi veritabanında doğrulayın.
-7. Kullanıcı gelen kutusundaki eki ayrıca doğrulasın.
+1. Run a dry run while `DEMO_RECIPIENT_EMAIL` is empty and `LIVE_EMAIL_ENABLED=false`.
+2. Open the generated PDF and check the watermark and Turkish characters.
+3. Set `DEMO_RECIPIENT_EMAIL` only to the user's own address that they have verified.
+4. Set `LIVE_EMAIL_ENABLED=true`.
+5. Send a single invoice.
+6. Verify the n8n execution ID and the Gmail message ID in the database.
+7. Have the user separately verify the attachment in their inbox.
 
-Client alıcı adresi gönderemez; adres yalnız sunucu ortam değişkeninden alınır. `SENT` olan fatura otomatik yeniden gönderilmez.
+The client cannot send a recipient address; the address is taken only from the server environment variable. An invoice that is `SENT` is not automatically resent.
 
-## 6. HMAC callback biçimi
+## 6. HMAC callback format
 
-İmza girdisi:
+Signature input:
 
 ```text
 <unix_timestamp_seconds>.<raw_json_body>
 ```
 
-Algoritma `HMAC-SHA256`, çıktı hex'tir. Header'lar:
+The algorithm is `HMAC-SHA256` and the output is hex. Headers:
 
 ```text
 x-fabrika360-timestamp
 x-fabrika360-signature
 ```
 
-Beş dakikadan eski timestamp reddedilir. Aynı provider message ID tekrar gelirse işlem başarılı fakat etkisiz yanıt verir.
+Timestamps older than five minutes are rejected. If the same provider message ID arrives again, the request returns success but has no effect.
