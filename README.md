@@ -1,5 +1,7 @@
 # Fabrika360 Integrated Demo
 
+> 🇹🇷 **Türkçe sürüm:** Bu projenin Türkçe belgeli hâli [Releases → Türkçe sürüm](https://github.com/VMG-Emjan/erp-fabrika360/releases/tag/turkce) altında. *(A Turkish-language edition is available under Releases.)*
+
 Fabrika360 is a Turkish-language prototype that combines goods receipt (mal kabul), production, packaging, shipment, demo invoicing, financial overview, personnel and productivity screens in a single Next.js application.
 
 ## Current status
